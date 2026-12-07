@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тык тык тык тык тык</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script th:src="@{/js/htmx.min.js}"></script>
+</head>
+<body x-data="labApp()">
+
+<header id="main-header">
+    <h1>ТЫК ТЫК ТЫК ТЫК ТЫК ТЫК ТЫК ТЫК</h1>
+    <div class="student-info">
+        <span>ФИО: <strong>Василенко Михаил Вадимович</strong></span> |
+        <span>Группа: <strong>P3216</strong></span> |
+        <span>Вариант: <strong>94953</strong></span> |
+        <span>Пользователь: <strong th:text="${username}">user</strong></span>
+    </div>
+    <div class="nav-bar">
+        <a th:href="@{/stats}" class="nav-link">← К статистике</a>
+        <span>|</span>
+        <a th:href="@{/logout}" class="nav-link" style="color: #c53030;">Выйти</a>
+    </div>
+</header>
+
+<main>
+    <div class="content-grid">
+        <div class="left-column">
+            <!-- график -->
+            <div class="card canvas-card">
+                <h2>Область координат</h2>
+                <div id="canvas-container">
+                    <canvas id="graph" width="320" height="320" @click="handleCanvasClick($event)"></canvas>
+                </div>
+            </div>
+
+            <!-- инфо о сервере -->
+            <div class="card server-status-card">
+                <h2>Информация о сервере</h2>
+                <div class="status-item">
+                    <span>Статус:</span>
+                    <strong :class="isServerOnline ? 'state-online' : 'state-offline'"
+                            x-text="serverStatusText">Проверка...</strong>
+                </div>
+                <div class="status-item">
+                    <span>Время до сервера:</span> <span x-text="timeTo">--</span> мс
+                </div>
+                <div class="status-item">
+                    <span>Время от сервера:</span> <span x-text="timeFrom">--</span> мс
+                </div>
+                <div class="status-item">
+                    <span>Общий пинг:</span> <span x-text="totalPing">--</span> мс
+                </div>
+            </div>
+        </div>
+
+        <!-- форма -->
+        <div class="card form-card">
+            <h2>Параметры точки</h2>
+
+            <div sec:authorize="!hasRole('USER')" class="server-error" style="display: block; margin-bottom: 15px;">
+                Отправка точек запрещена правами доступа.
+            </div>
+
+            <form id="point-form"
+                  hx-post="points"
+                  hx-target="#results-body"
+                  hx-swap="afterbegin"
+                  @submit="validateForm($event)"
+                  @htmx:config-request="validateForm($event)">
+
+                <!-- x: Radio {-2 ... 2} -->
+                <div class="form-group">
+                    <label class="group-title">Изменение X (выберите одно значение):</label>
+                    <div class="checkbox-group">
+                        <template x-for="val in ['-2','-1.5','-1','-0.5','0','0.5','1','1.5','2']" :key="val">
+                            <label class="checkbox-label">
+                                <input type="radio" name="x" :value="val" x-model="x" @change="xError = false">
+                                <span x-text="val"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="error-message" :style="xError ? 'display: block;' : 'display: none;'">Выберите значение X</div>
+                </div>
+
+                <!-- y: Text (-3 ... 5) -->
+                <div class="form-group">
+                    <label class="group-title" for="y-input">Изменение Y (-3 ... 5):</label>
+                    <input type="text" id="y-input" name="y" x-model="y" maxlength="17" placeholder="Введите число строго от -3 до 5" autocomplete="off">
+                    <div class="error-message" :style="yError ? 'display: block;' : 'display: none;'">Введите число строго в интервале (-3 ... 5)</div>
+                </div>
+
+                <!-- r: Checkbox {1, 1.5, 2, 2.5, 3} -->
+                <div class="form-group">
+                    <label class="group-title">Изменение R (выберите одно или более значений):</label>
+                    <div class="checkbox-group">
+                        <template x-for="val in ['1','1.5','2','2.5','3']" :key="val">
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="r" :value="val" :checked="selectedR.includes(val)" @change="toggleR(val, $event.target.checked)">
+                                <span x-text="val"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <div class="error-message" :style="rError ? 'display: block;' : 'display: none;'">Выберите хотя бы один радиус R</div>
+                </div>
+
+                <div id="server-error-banner" class="server-error" style="display: none;"></div>
+
+                <div id="server-loading-banner"
+                     class="server-loading"
+                     :style="isLoading ? 'display: block !important;' : 'display: none !important;'"
+                     style="display: none;">
+                    Идет обработка запроса, пожалуйста, подождите...
+                </div>
+
+                <div class="buttons-group">
+                    <button type="submit" class="btn-submit">Проверить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- таблица результатов из http-сессии -->
+    <div class="card table-card">
+        <h2>История проверок (Сессия)</h2>
+        <table id="results-table">
+            <thead>
+            <tr>
+                <th>X</th>
+                <th>Y</th>
+                <th>R</th>
+                <th>Результат</th>
+                <th>Дата и время проверки</th>
+                <th>Время работы (мкс)</th>
+            </tr>
+            </thead>
+            <tbody id="results-body">
+            <tr th:each="pt : ${results}">
+                <td th:text="${#numbers.formatDecimal(pt.x, 1, 2, 'POINT')}">0.00</td>
+                <td th:text="${#numbers.formatDecimal(pt.y, 1, 2, 'POINT')}">0.00</td>
+                <td th:text="${pt.r % 1 == 0 ? #numbers.formatInteger(pt.r, 1) : pt.r}">2</td>
+                <td th:class="${pt.hit ? 'hit-true' : 'hit-false'}"
+                    th:text="${pt.hit ? 'Есть пробитие' : 'Промазал'}">Есть пробитие</td>
+                <td th:text="${pt.currentTime}">00:00:00</td>
+                <td th:text="${pt.executionTimeMicro}">10</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<footer id="footer-info">
+    Это подвал | Но тут не будет шутки про детей, только про остров.
+</footer>
+
+<script th:src="@{/js/script.js}"></script>
+<script th:src="@{/js/alpine.min.js}"></script>
+
+</body>
+</html>

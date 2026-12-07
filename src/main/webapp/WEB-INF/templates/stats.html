@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Статистика</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <script th:src="@{/js/alpine.min.js}" defer></script>
+</head>
+<body x-data="statsApp()">
+
+<header id="main-header">
+    <h1>Общая статистика</h1>
+    <div class="student-info">
+        <span>ФИО: <strong>Василенко Михаил Вадимович</strong></span> |
+        <span>Группа: <strong>P3216</strong></span> |
+        <span>Вариант: <strong>94953</strong></span> |
+        <span>Пользователь: <strong th:text="${username}">user</strong></span>
+    </div>
+    <div class="nav-bar">
+        <a th:href="@{/}" class="nav-link">← К тыканью</a>
+        <span>|</span>
+        <a th:href="@{/logout}" class="nav-link" style="color: #c53030;">Выйти</a>
+    </div>
+</header>
+
+<main>
+    <div class="card" style="max-width: 600px; margin: 20px auto; width: 100%;">
+        <h2>Состояние ВСЕГО</h2>
+
+        <div class="status-item" style="font-size: 15px; margin-bottom: 10px;">
+            <span>Всего проверено точек:</span>
+            <strong x-text="totalPoints" th:attr="data-init=${totalPoints}">0</strong>
+        </div>
+        <div class="status-item" style="font-size: 15px; margin-bottom: 10px;">
+            <span>Количество попаданий:</span>
+            <strong class="state-online" x-text="totalHits" th:attr="data-init=${totalHits}">0</strong>
+        </div>
+        <div class="status-item" style="font-size: 15px; margin-bottom: 10px;">
+            <span>Количество промахов:</span>
+            <strong class="state-offline" x-text="totalMisses" th:attr="data-init=${totalMisses}">0</strong>
+        </div>
+        <div class="status-item" style="font-size: 15px; margin-bottom: 20px;">
+            <span>Дата последней очистки:</span>
+            <strong x-text="lastClearDate" th:attr="data-init=${lastClearDate}">--</strong>
+        </div>
+
+        <!-- кнопка очистки -->
+        <div sec:authorize="hasRole('ADMIN')">
+            <button type="button" class="btn-clear" @click="showModal = true">
+                Очистить состояние
+            </button>
+        </div>
+
+        <div sec:authorize="!hasRole('ADMIN')" style="color: #718096; font-size: 13px;">
+            Очистка системы доступна только пользователям с ролью <strong>ADMIN</strong>.
+        </div>
+    </div>
+</main>
+
+<!-- модалка -->
+<div class="modal-backdrop" x-show="showModal" style="display: none;">
+    <div class="card modal-box">
+        <h2>Подтверждение действия</h2>
+        <p style="margin-bottom: 20px; font-size: 14px;">
+            Вы действительно хотите удалить все точки во всех сессиях и обнулить статистику?
+        </p>
+        <div class="buttons-group" style="justify-content: center;">
+            <button type="button" class="btn-submit" @click="confirmClear()">Да, очистить</button>
+            <button type="button" class="btn-clear" @click="showModal = false">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<footer id="footer-info">
+    Это подвал | Но тут не будет шутки про детей, только про остров.
+</footer>
+
+<script>
+    function statsApp() {
+        return {
+            showModal: false,
+            totalPoints: /*[[${totalPoints}]]*/ 0,
+            totalHits: /*[[${totalHits}]]*/ 0,
+            totalMisses: /*[[${totalMisses}]]*/ 0,
+            lastClearDate: /*[[${lastClearDate}]]*/ 'еще не очищалось',
+
+            init() {
+                // берем стартовые значения из th:attr
+                const els = document.querySelectorAll('[data-init]');
+                if (els.length >= 4) {
+                    this.totalPoints = els[0].getAttribute('data-init');
+                    this.totalHits = els[1].getAttribute('data-init');
+                    this.totalMisses = els[2].getAttribute('data-init');
+                    this.lastClearDate = els[3].getAttribute('data-init');
+                }
+            },
+
+            confirmClear() {
+                fetch('stats', { method: 'DELETE' })
+                    .then(res => {
+                        if (!res.ok) throw new Error("нет прав");
+                        return res.json();
+                    })
+                    .then(data => {
+                        this.totalPoints = data.totalPoints;
+                        this.totalHits = data.totalHits;
+                        this.totalMisses = data.totalMisses;
+                        this.lastClearDate = data.lastClearDate;
+                        this.showModal = false;
+                    })
+                    .catch(err => {
+                        this.showModal = false;
+                        alert("Ошибка при очистке (проверьте права ADMIN)");
+                    });
+            }
+        }
+    }
+</script>
+</body>
+</html>
