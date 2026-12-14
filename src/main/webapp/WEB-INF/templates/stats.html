@@ -7,7 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <script th:src="@{/js/alpine.min.js}" defer></script>
 </head>
-<body x-data="statsApp()">
+<body x-data="statsApp()" @keydown.window.escape="showModal = false">
 
 <header id="main-header">
     <h1>Общая статистика</h1>

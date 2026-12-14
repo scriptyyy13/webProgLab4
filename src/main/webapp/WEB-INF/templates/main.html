@@ -7,7 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/style.css}">
     <script th:src="@{/js/htmx.min.js}"></script>
 </head>
-<body x-data="labApp()">
+<body x-data="labApp()"
+      @keydown.window.escape="xError = false; yError = false; rError = false; showServerError(null)"
+      @keydown.window.shift.c.prevent="document.getElementById('y-input').focus()"
+      @keydown.window.1="if (document.activeElement?.id !== 'y-input') toggleR('1', !selectedR.includes('1'))"
+      @keydown.window.2="if (document.activeElement?.id !== 'y-input') toggleR('1.5', !selectedR.includes('1.5'))"
+      @keydown.window.3="if (document.activeElement?.id !== 'y-input') toggleR('2', !selectedR.includes('2'))"
+      @keydown.window.4="if (document.activeElement?.id !== 'y-input') toggleR('2.5', !selectedR.includes('2.5'))"
+      @keydown.window.5="if (document.activeElement?.id !== 'y-input') toggleR('3', !selectedR.includes('3'))">
 
 <header id="main-header">
     <h1>ТЫК ТЫК ТЫК ТЫК ТЫК ТЫК ТЫК ТЫК</h1>
